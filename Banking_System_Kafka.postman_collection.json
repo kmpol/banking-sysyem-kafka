@@ -1,0 +1,419 @@
+{
+	"info": {
+		"_postman_id": "b1a2c3d4-e5f6-7890-abcd-ef1234567890",
+		"name": "Banking System Kafka",
+		"description": "Postman collection for the Banking System with Kafka.\n\nHappy path: Create Transfer → Check DLT Stats → Check DLT Health → Actuator Health\n\nSample accounts:\n- ACC001 - John Doe ($10,000)\n- ACC002 - Jane Smith ($5,000)\n- ACC003 - Bob Johnson ($15,000)\n- ACC004 - Alice Williams ($2,000)\n- ACC005 - Charlie Brown ($500)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Happy Path",
+			"description": "Complete happy path flow: create a transfer and monitor its processing.",
+			"item": [
+				{
+					"name": "1. Create Transfer (ACC001 → ACC002, $250)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fromAccountNumber\": \"ACC001\",\n    \"toAccountNumber\": \"ACC002\",\n    \"amount\": 250.00,\n    \"description\": \"Monthly rent payment\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Creates a new transfer from John Doe (ACC001) to Jane Smith (ACC002) for $250.\n\nExpected response: 201 Created with transfer details and status PENDING.\n\nThe transfer then flows through Kafka:\nPENDING → VALIDATING → VALIDATED → EXECUTING → COMPLETED"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201 Created', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Transfer has PENDING status', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('PENDING');",
+									"});",
+									"",
+									"pm.test('Transfer ID is present', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.transferId).to.not.be.empty;",
+									"    pm.collectionVariables.set('transferId', jsonData.transferId);",
+									"});",
+									"",
+									"pm.test('Amount matches', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.amount).to.eql(250.0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "2. Create Transfer (ACC003 → ACC004, $1000)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fromAccountNumber\": \"ACC003\",\n    \"toAccountNumber\": \"ACC004\",\n    \"amount\": 1000.00,\n    \"description\": \"Invoice payment #2024-042\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Creates a transfer from Bob Johnson (ACC003, $15,000) to Alice Williams (ACC004, $2,000) for $1,000."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201 Created', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Transfer has PENDING status', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('PENDING');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "3. Create Small Transfer (ACC002 → ACC005, $50)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fromAccountNumber\": \"ACC002\",\n    \"toAccountNumber\": \"ACC005\",\n    \"amount\": 50.00,\n    \"description\": \"Coffee reimbursement\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Creates a small transfer from Jane Smith (ACC002) to Charlie Brown (ACC005) for $50."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 201 Created', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Transfer has PENDING status', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('PENDING');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Monitoring",
+			"description": "Endpoints for monitoring the system health and DLT statistics.",
+			"item": [
+				{
+					"name": "DLT Stats",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/dlt/stats",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "dlt", "stats"]
+						},
+						"description": "Returns Dead Letter Topic statistics: total messages, breakdown by topic and error category."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response has expected fields', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('totalSentToDlt');",
+									"    pm.expect(jsonData).to.have.property('byTopic');",
+									"    pm.expect(jsonData).to.have.property('byCategory');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "DLT Health",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/dlt/health",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "dlt", "health"]
+						},
+						"description": "Returns DLT health status. HEALTHY if < 100 DLT messages, WARNING otherwise."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Health status is HEALTHY', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('HEALTHY');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "Actuator Health",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/actuator/health",
+							"host": ["{{baseUrl}}"],
+							"path": ["actuator", "health"]
+						},
+						"description": "Spring Boot Actuator health check endpoint."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 200', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Status is UP', function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('UP');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "Actuator Metrics",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/actuator/metrics",
+							"host": ["{{baseUrl}}"],
+							"path": ["actuator", "metrics"]
+						},
+						"description": "Lists all available Spring Boot Actuator metrics."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Error Scenarios",
+			"description": "Requests that trigger validation errors or business rule violations.",
+			"item": [
+				{
+					"name": "Insufficient Funds (ACC005 has only $500)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fromAccountNumber\": \"ACC005\",\n    \"toAccountNumber\": \"ACC001\",\n    \"amount\": 9999.99,\n    \"description\": \"This should fail - insufficient funds\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Charlie Brown (ACC005) only has $500. This transfer for $9,999.99 will be created as PENDING but will fail during Kafka validation stage and end up in DLT."
+					},
+					"response": []
+				},
+				{
+					"name": "Non-existent Account",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fromAccountNumber\": \"ACC001\",\n    \"toAccountNumber\": \"INVALID_ACC\",\n    \"amount\": 100.00,\n    \"description\": \"This should fail - account not found\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Transfer to a non-existent account. Will be created as PENDING but will fail during Kafka validation and route to DLT."
+					},
+					"response": []
+				},
+				{
+					"name": "Missing Required Fields (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"amount\": 100.00\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Missing fromAccountNumber and toAccountNumber. Should return 400 Bad Request with validation errors."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 400 Bad Request', function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "Zero Amount (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"fromAccountNumber\": \"ACC001\",\n    \"toAccountNumber\": \"ACC002\",\n    \"amount\": 0,\n    \"description\": \"This should fail - zero amount\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/transfers",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "transfers"]
+						},
+						"description": "Amount must be > 0.01. Should return 400 Bad Request."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Status code is 400 Bad Request', function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "H2 Console",
+			"description": "Direct link to the H2 database web console for inspecting data.",
+			"item": [
+				{
+					"name": "Open H2 Console (browser)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/h2-console",
+							"host": ["{{baseUrl}}"],
+							"path": ["h2-console"]
+						},
+						"description": "Opens H2 web console. Use in browser.\n\nJDBC URL: jdbc:h2:file:./data/bankingdb\nUsername: sa\nPassword: (empty)"
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}
